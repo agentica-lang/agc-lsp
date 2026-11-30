@@ -8,6 +8,17 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+Needs Agentica 0.40.0 or later.
+
+### Changed
+
+- **Breaking:** the server needs Agentica 0.40.0 or later (`agentica.toml` names it), for the lines that start with `|>` that its compiler reads and `agentica fmt` writes. An older Agentica stops with `PKG-AGENTICA-TOO-OLD`. The VS Code extension checks the same version, and CI runs on Agentica 0.40.0.
+
+### Fixed
+
+- Completion on a pipe step that is still being typed (`|> dou`, `x |> dou`, a bare `|>`) offers the names of the program: the step is repaired as a call, or dropped, before the compiler reads the line.
+- `std/utc`, removed in Agentica 0.40.0, is no longer offered in the path of an import.
+
 ## [0.5.0] - 2026-11-25
 
 Needs Agentica 0.38.0 or later.

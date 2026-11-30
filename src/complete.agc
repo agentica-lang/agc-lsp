@@ -26,7 +26,7 @@ private
 
 STD_MODULES = [
   "actor", "analysis", "archive", "bdd", "binary", "cache", "cookie", "eag", "heap", "html", "http", "logger", "mime",
-  "option_parser", "queue", "regex", "supervisor", "toml", "uri", "utc",
+  "option_parser", "queue", "regex", "supervisor", "toml", "uri",
 ]
 
 KINDS = {
