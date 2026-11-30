@@ -19,7 +19,8 @@ the checks and the queries of every open file, imported files included. It asks 
   the methods of the type of a value (`xs.`), the fields of a struct, the variants of an enum and the exports of an
   imported module (`Lib.`); inside `import {…}` the exports of the module, and in the quotes of an import the `std/`
   modules and the files and folders of the project. A line that does not parse yet is cut at the cursor and its open
-  brackets are closed (a pipe step that is a bare name gets `()`, and a `|>` with nothing after it is dropped), so the compiler can still answer.
+  brackets are closed (a pipe step that is a bare name gets `()`, and a `|>` with nothing after it is
+  dropped), so the compiler can still answer.
 - Signature help (triggers `(` and `,`): the signature of a function of the program, an imported module or a builtin
   (`xs.map(` shows the method form, without the receiver) and the parameter the cursor is on, by commas or by the name
   of an argument written `name:`.

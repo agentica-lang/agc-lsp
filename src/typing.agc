@@ -51,8 +51,8 @@ end
 ## the cut leaves open are closed.
 def repaired(text: String, line: Int, chars: List[String], keep: Int) -> String
   lines = text.split("\n")
-  kept = "#{chars.take(keep).join("")}#{closers(chars, keep)}"
-  lines = lines.take(line).push(finished_step(kept)).concat(lines.drop(line + 1))
+  kept = "#{finished_step(chars.take(keep).join(""))}#{closers(chars, keep)}"
+  lines = lines.take(line).push(kept).concat(lines.drop(line + 1))
   return lines.join("\n")
 end
 

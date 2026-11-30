@@ -99,3 +99,21 @@ Feature: A pipe chain over several lines
     Then the completion at 7:7 offers:
       | label  | kind     | builtin |
       | double | Function |         |
+
+  Scenario: a function of the program is offered after a pipe inside parentheses
+    Given the language server has loaded the builtin catalog
+    When the editor opens "app.agc" with:
+      """
+      def double(n: Int) -> Int
+        return n * 2
+      end
+
+      def main() -> Void
+        puts(1 |> dou)
+      end
+
+      """
+    And the editor asks for completion in "app.agc" at 6:16
+    Then the completion at 6:16 offers:
+      | label  | kind     | builtin |
+      | double | Function |         |
