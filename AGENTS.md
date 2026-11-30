@@ -32,7 +32,7 @@ src/completion.agc the builtins that match the word before the cursor: after `Ns
 src/complete.agc  textDocument/completion: the builtins and the names of the program (declarations, imports, parameters and assigned variables of the function, methods by the type of the receiver, struct fields, enum variants, exports of a module, `std/` modules and files in an import path), from `Analysis.outline` and `Analysis.type_at_partial`
 src/signature.agc textDocument/signatureHelp: the call the cursor is in (`Typing.frames`), its function from `Analysis.type_at_partial` (a `definition` signature or a builtin `help`) or else the catalog; the method form of a builtin leaves out the receiver
 src/probe.agc     asks `Analysis` about a buffer that does not parse: the line of the cursor is cut and its open brackets closed (`Typing.repaired`), and the question goes to that text
-src/typing.agc    the brackets that are open at an index of a line (with their commas) and the closers that repair a line
+src/typing.agc    the brackets that are open at an index of a line (with their commas) and the closers that repair a line (a bare name after `|>` becomes a call, a dangling `|>` is dropped)
 src/actions.agc   textDocument/codeAction: `agentica --json lint` on the buffer in a temporary file, and a quick fix for the suggestions with a plain replacement (`LINT-BOOL-COMPARE`, `LINT-TO-S-CONCAT`)
 src/check.agc     the problems of a file (the first of `Analysis.check`, then those of the other functions that fail, from a partial `Analysis.refs_partial` at a declaration) as LSP diagnostics (with relatedInformation)
 src/uri.agc       file:// URIs to paths and back

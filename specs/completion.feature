@@ -459,6 +459,18 @@ Feature: Completion
       | label | kind   | builtin |
       | geo/  | Folder |         |
 
+  Scenario: an import path offers the std modules of Agentica 0.40.0
+    Given the language server has loaded the builtin catalog
+    When the editor opens "app.agc" with:
+      """
+      import Uri from "std/u"
+      """
+    And the editor asks for completion in "app.agc" at 1:23
+    Then the completion at 1:23 offers:
+      | label   | kind   | builtin |
+      | std/uri | Module |         |
+    And the completion at 1:23 does not offer "std/utc"
+
   Scenario: the path of an import names nothing outside the workspace
     Given the language server has loaded the builtin catalog
     And the editor offers the workspace as "workspace folders"

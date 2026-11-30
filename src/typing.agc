@@ -1,6 +1,8 @@
 ## Reads the brackets that are open at a position of a line, and repairs a buffer that the editor left in the middle of
 ## typing so that std/analysis can read it.
 
+import Regex from "std/regex"
+
 ## Holds a bracket that is open at the position: its character and index, the commas after it and the index after the
 ## last of them.
 struct Frame
@@ -49,7 +51,8 @@ end
 ## the cut leaves open are closed.
 def repaired(text: String, line: Int, chars: List[String], keep: Int) -> String
   lines = text.split("\n")
-  lines = lines.take(line).push("#{chars.take(keep).join("")}#{closers(chars, keep)}").concat(lines.drop(line + 1))
+  kept = "#{chars.take(keep).join("")}#{closers(chars, keep)}"
+  lines = lines.take(line).push(finished_step(kept)).concat(lines.drop(line + 1))
   return lines.join("\n")
 end
 
@@ -66,3 +69,23 @@ OPENERS = Set.new(["(", "[", "{"])
 CLOSERS = Set.new([")", "]", "}"])
 
 MATCHING = {"(": ")", "[": "]", "{": "}"}
+
+STEP_NAME = /\A(?:try\s+)?[A-Za-z_][A-Za-z0-9_.]*[?!]?\z/
+
+# Returns the line with its last pipe step finished: a bare name (`|> dou`) becomes a call, as a pipe step must be one,
+# and a `|>` with nothing after it is dropped.
+def finished_step(kept: String) -> String
+  parts = kept.split("|>")
+  if parts.size < 2
+    return kept
+  end
+
+  step = parts.last.strip
+  if step.empty?
+    return parts.take(parts.size - 1).join("|>").strip
+  elsif Regex.match?(step, STEP_NAME)
+    return "#{kept}()"
+  end
+
+  return kept
+end
