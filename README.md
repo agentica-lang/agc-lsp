@@ -117,7 +117,9 @@ its `bin` folder on `PATH` too. `AGENTICA` on Windows must name the `agentica.ex
 the launcher hands it to `agentica` programs that start it as a process, which only runs `.exe` files.
 
 - Neovim 0.11+: [editors/nvim/agentica.lua](editors/nvim/agentica.lua) (a note for 0.10 and for Windows is in the
-  file).
+  file, and so is the completion setup). The `agentica` it uses must be the version `agentica.toml` names (0.40.0 or
+  later now). Completion of builtins starts once the server has loaded the builtin catalog, a few seconds after it
+  starts.
 - VS Code: install **Agentica LSP** (`agentica-lang.agentica-lsp`) from the Extensions view. It bundles the server and
   requires Agentica 0.40.0 or later. See [the extension README](editors/vscode) for settings and VSIX installation.
 

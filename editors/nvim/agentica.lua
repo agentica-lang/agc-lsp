@@ -8,6 +8,10 @@ vim.filetype.add({ extension = { agc = "agentica" } })
 
 vim.lsp.config("agc-lsp", {
   cmd = { "agc-lsp" },
+  -- To pin the Agentica binary: cmd = { "agc-lsp", "--agentica", "/path/to/agentica" }
+  -- (the builtin catalog), and cmd_env = { AGENTICA = "/path/to/agentica" } (checks and queries).
+  -- With nvim-cmp, skip the LspAttach block below and add:
+  -- capabilities = require("cmp_nvim_lsp").default_capabilities(),
   filetypes = { "agentica" },
   root_markers = { "agentica.toml", ".git" },
   init_options = {
@@ -17,6 +21,16 @@ vim.lsp.config("agc-lsp", {
 })
 
 vim.lsp.enable("agc-lsp")
+
+-- Native completion (Neovim 0.11+, no plugin).
+vim.api.nvim_create_autocmd("LspAttach", {
+  callback = function(args)
+    local client = vim.lsp.get_client_by_id(args.data.client_id)
+    if client and client.name == "agc-lsp" then
+      vim.lsp.completion.enable(true, client.id, args.buf, { autotrigger = true })
+    end
+  end,
+})
 
 -- Neovim 0.10 has no vim.lsp.config. Replace the two calls above with:
 --

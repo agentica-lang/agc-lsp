@@ -16,6 +16,10 @@ Needs Agentica 0.40.0 or later.
 
 - **Breaking:** the server needs Agentica 0.40.0 or later (`agentica.toml` names it), for the lines that start with `|>` that its compiler reads and `agentica fmt` writes. An older Agentica stops with `PKG-AGENTICA-TOO-OLD`. The VS Code extension checks the same version, and CI runs on Agentica 0.40.0.
 
+### Added
+
+- The Neovim setup (`editors/nvim/agentica.lua`) turns on native completion, shows the nvim-cmp alternative and how to pin the `agentica` binary.
+
 ### Fixed
 
 - Completion on a pipe step that is still being typed (`|> dou`, `x |> dou`, a bare `|>`) offers the names of the program: the step is repaired as a call, or dropped, before the compiler reads the line.
