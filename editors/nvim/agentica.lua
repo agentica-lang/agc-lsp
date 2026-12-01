@@ -12,6 +12,8 @@ vim.lsp.config("agc-lsp", {
   -- (the builtin catalog), and cmd_env = { AGENTICA = "/path/to/agentica" } (checks and queries).
   -- With nvim-cmp, skip the LspAttach block below and add:
   -- capabilities = require("cmp_nvim_lsp").default_capabilities(),
+  -- and in cmp.setup: performance = { fetching_timeout = 2000 } (the 500 ms default can drop
+  -- the first answer while the server asks the compiler about a line that does not parse yet).
   filetypes = { "agentica" },
   root_markers = { "agentica.toml", ".git" },
   init_options = {
@@ -21,6 +23,14 @@ vim.lsp.config("agc-lsp", {
 })
 
 vim.lsp.enable("agc-lsp")
+
+vim.api.nvim_create_autocmd("FileType", {
+  pattern = "agentica",
+  callback = function()
+    vim.bo.commentstring = "# %s"
+    vim.bo.comments = ":##,:#"
+  end,
+})
 
 -- Native completion (Neovim 0.11+, no plugin). With nvim-cmp, skip this block.
 -- Tip: vim.o.completeopt = "menu,menuone,noselect" keeps the first item from being inserted.
