@@ -8,6 +8,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- The Neovim setup (`editors/nvim/agentica.lua`) turns on native completion, shows the nvim-cmp alternative and how to pin the `agentica` binary.
+
 ## [0.6.0] - 2026-11-30
 
 Needs Agentica 0.40.0 or later.
