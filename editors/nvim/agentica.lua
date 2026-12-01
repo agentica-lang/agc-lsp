@@ -22,7 +22,8 @@ vim.lsp.config("agc-lsp", {
 
 vim.lsp.enable("agc-lsp")
 
--- Native completion (Neovim 0.11+, no plugin).
+-- Native completion (Neovim 0.11+, no plugin). With nvim-cmp, skip this block.
+-- Tip: vim.o.completeopt = "menu,menuone,noselect" keeps the first item from being inserted.
 vim.api.nvim_create_autocmd("LspAttach", {
   callback = function(args)
     local client = vim.lsp.get_client_by_id(args.data.client_id)
