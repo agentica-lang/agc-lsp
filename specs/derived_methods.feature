@@ -253,3 +253,36 @@ Feature: Derived methods and comptime
       | User.id | Field    | 2:3-2:5     |
       | show    | Function | 5:5-5:9     |
       | main    | Function | 19:5-19:9   |
+
+  Scenario: a qualified type keeps its derived methods when its name is also an import alias
+    Given the language server has loaded the builtin catalog
+    And the file "orm.agc" contains:
+      """
+      @Derive(row)
+      struct User
+        id: Int
+      end
+
+      @Derivation(row)
+      def schema[T]() -> String = "schema"
+      """
+    And the file "other.agc" contains:
+      """
+      def answer() -> Int = 42
+      """
+    When the editor opens "app.agc" with:
+      """
+      import Orm from "orm"
+      import User from "other"
+
+      def main() -> Void
+        puts(User.answer)
+        puts(Orm.User.schema)
+      end
+
+      """
+    And the editor asks for completion in "app.agc" at 6:17
+    Then the completion at 6:17 offers:
+      | label  | kind   | builtin |
+      | schema | Method |         |
+    And the completion at 6:17 does not offer "answer"

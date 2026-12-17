@@ -17,7 +17,7 @@ Needs Agentica 0.46.0 or later.
 ### Added
 
 - Completion offers the methods that a struct derives with `@Derive(...)`: those of a value after `user.`, and those of the type after `User.`, `Orm.User.` and `Box[Int].` (#54).
-- Completion after a dot works for a struct or an enum reached through a module alias: the fields of an `Orm.User` value and the variants after `Lib.Shape.`.
+- Completion follows qualified paths through imported files and their module blocks, including the fields of an `Orm.Outer.Member` value and the variants after `Lib.Shape.`. Private module members are offered only inside their block.
 - Completion after the name of a `module` or `host module` block (`Gpu.`) offers what it declares, and document symbols list the declarations of the block below it.
 - The name of a `comptime for` is offered in its body, `std/derive` is offered in the path of an import, and `comptime` is a keyword that a rename refuses as a new name.
 - The Neovim setup (`editors/nvim/agentica.lua`) turns on native completion, shows the nvim-cmp alternative and how to pin the `agentica` binary.

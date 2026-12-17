@@ -541,3 +541,62 @@ Feature: Completion
       | label | kind   | builtin |
       | x     | Field  |         |
       | key   | Method |         |
+
+  Scenario: a private enum offers its variants only inside its module block
+    Given the language server has loaded the builtin catalog
+    When the editor opens "app.agc" with:
+      """
+      module Shapes
+        def reveal() -> Int
+          puts(Hidden.Secret)
+          return 1
+        end
+
+        private
+
+        enum Hidden
+          Secret
+        end
+      end
+
+      def main() -> Void
+        puts(Shapes.Hidden.Secret)
+      end
+
+      """
+    And the editor asks for completion in "app.agc" at 15:22
+    And the editor asks for completion in "app.agc" at 3:17
+    Then the completion at 15:22 offers nothing
+    And the completion at 3:17 offers:
+      | label  | kind       | builtin |
+      | Secret | EnumMember |         |
+
+  Scenario: an imported module block and a value of its struct offer their members
+    Given the language server has loaded the builtin catalog
+    And the file "orm.agc" contains:
+      """
+      module Outer
+        struct Member
+          nested_id: Int
+        end
+      end
+
+      """
+    When the editor opens "app.agc" with:
+      """
+      import Orm from "orm"
+
+      def main() -> Void
+        user = Orm.Outer.Member(nested_id: 1)
+        puts(user.nested_id)
+      end
+
+      """
+    And the editor asks for completion in "app.agc" at 4:20
+    And the editor asks for completion in "app.agc" at 5:13
+    Then the completion at 4:20 offers:
+      | label  | kind   | builtin |
+      | Member | Struct |         |
+    And the completion at 5:13 offers:
+      | label     | kind  | builtin |
+      | nested_id | Field |         |
