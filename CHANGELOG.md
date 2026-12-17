@@ -8,6 +8,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-17
+
 Needs Agentica 0.46.0 or later.
 
 ### Changed
@@ -17,7 +19,7 @@ Needs Agentica 0.46.0 or later.
 ### Added
 
 - Completion offers the methods that a struct derives with `@Derive(...)`: those of a value after `user.`, and those of the type after `User.`, `Orm.User.` and `Box[Int].` (#54).
-- Completion follows qualified paths through imported files and their module blocks, including the fields of an `Orm.Outer.Member` value and the variants after `Lib.Shape.`. Qualified module names expose only public members. Completion after a private type requires its unqualified name inside its module block.
+- Completion follows qualified paths through imported files and their module blocks, including the fields of an `Orm.Outer.Member` value and the variants after `Lib.Shape.`. Only the public names of a module are offered after its name.
 - Completion after the name of a `module` or `host module` block (`Gpu.`) offers what it declares, and document symbols list the declarations of the block below it.
 - The name of a `comptime for` is offered in its body, `std/derive` is offered in the path of an import, and `comptime` is a keyword that a rename refuses as a new name.
 - The Neovim setup (`editors/nvim/agentica.lua`) turns on native completion, shows the nvim-cmp alternative and how to pin the `agentica` binary.
@@ -216,7 +218,8 @@ First release. Needs Agentica 0.7.0 or later.
 - The `bin/agc-lsp` launcher, a Neovim 0.11+ config and a minimal VS Code
   extension (same version as the server).
 
-[unreleased]: https://github.com/agentica-lang/agc-lsp/compare/0.6.0...HEAD
+[unreleased]: https://github.com/agentica-lang/agc-lsp/compare/0.7.0...HEAD
+[0.7.0]: https://github.com/agentica-lang/agc-lsp/compare/0.6.0...0.7.0
 [0.6.0]: https://github.com/agentica-lang/agc-lsp/compare/0.5.0...0.6.0
 [0.5.0]: https://github.com/agentica-lang/agc-lsp/compare/0.4.0...0.5.0
 [0.4.0]: https://github.com/agentica-lang/agc-lsp/compare/0.3.0...0.4.0
