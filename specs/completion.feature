@@ -542,34 +542,44 @@ Feature: Completion
       | x     | Field  |         |
       | key   | Method |         |
 
-  Scenario: a private enum offers its variants only inside its module block
+  Scenario: a private enum completes by its bare name only inside its module block
     Given the language server has loaded the builtin catalog
     When the editor opens "app.agc" with:
       """
-      module Shapes
+      module Outer
         def reveal() -> Int
-          puts(Hidden.Secret)
+          puts(Hidden.Off)
+          puts(Outer.Hidden.Off)
           return 1
         end
 
         private
 
         enum Hidden
-          Secret
+          Off
         end
       end
 
       def main() -> Void
-        puts(Shapes.Hidden.Secret)
+        puts(Outer.Hidden.Off)
+        puts(Hidden.Off)
       end
 
       """
-    And the editor asks for completion in "app.agc" at 15:22
+    And the editor asks for completion in "app.agc" at 4:16
+    And the editor asks for completion in "app.agc" at 4:23
     And the editor asks for completion in "app.agc" at 3:17
-    Then the completion at 15:22 offers nothing
+    And the editor asks for completion in "app.agc" at 16:14
+    And the editor asks for completion in "app.agc" at 16:21
+    And the editor asks for completion in "app.agc" at 17:15
+    Then the completion at 4:16 does not offer "Hidden"
+    And the completion at 4:23 offers nothing
     And the completion at 3:17 offers:
-      | label  | kind       | builtin |
-      | Secret | EnumMember |         |
+      | label | kind       | builtin |
+      | Off   | EnumMember |         |
+    And the completion at 16:14 does not offer "Hidden"
+    And the completion at 16:21 offers nothing
+    And the completion at 17:15 offers nothing
 
   Scenario: an imported module block and a value of its struct offer their members
     Given the language server has loaded the builtin catalog
