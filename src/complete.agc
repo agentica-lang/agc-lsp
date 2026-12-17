@@ -9,6 +9,7 @@ import Lookup from "lookup"
 import Places from "places"
 import Probe from "probe"
 import Analysis from "std/analysis"
+import Typing from "typing"
 import Uri from "uri"
 import Words from "words"
 
@@ -25,8 +26,8 @@ end
 private
 
 STD_MODULES = [
-  "actor", "analysis", "archive", "bdd", "binary", "cache", "cookie", "eag", "heap", "html", "http", "logger", "mime",
-  "option_parser", "queue", "regex", "supervisor", "toml", "uri",
+  "actor", "analysis", "archive", "bdd", "binary", "cache", "cookie", "derive", "eag", "heap", "html", "http",
+  "logger", "mime", "option_parser", "queue", "regex", "supervisor", "toml", "uri",
 ]
 
 KINDS = {
@@ -308,7 +309,7 @@ end
 
 ## Returns the names that a line of a function binds: the one of an assignment and the ones of a `for`.
 def assigned(text: String) -> List[String]
-  trimmed = text.strip
+  trimmed = without_prefix(text.strip, "comptime ")
   if trimmed.start_with?("for ")
     head = trimmed.slice(4, trimmed.length - 4)
     stop = head.index_of(" in ").unwrap_or(-1)
@@ -335,6 +336,12 @@ def assigned(text: String) -> List[String]
   end
 end
 
+def without_prefix(text: String, prefix: String) -> String
+  return text if !text.start_with?(prefix)
+
+  return text.slice(prefix.length, text.length - prefix.length)
+end
+
 def plain_name?(text: String) -> Bool
   case Words.at(text.split(""), 0)
     ok(word) -> return word.stop == text.length and !Words.keyword?(word.text)
@@ -356,10 +363,44 @@ def members(
     ok(receiver) -> return named_members(request, receiver, safe, keep, partial, replaced)
     error(_) ->
       if keep >= 1 and (chars[keep - 1] == ")" or chars[keep - 1] == "]")
+        of_type = try generic_members(request, safe, keep, partial, replaced)
+        return ok(of_type) if !of_type.empty?
+
         return value_members(request, keep - 1, safe, keep, partial, replaced)
       end
 
       return ok([])
+  end
+end
+
+## Returns the members of the type whose arguments end before the dot, `Box` for `Box[Int].`, or none for a value.
+def generic_members(
+  request: Lookup.Request,
+  safe: Bool,
+  keep: Int,
+  partial: String,
+  replaced: JSON.Value,
+) -> Result[List[JSON.Value]]
+  chars = request.cursor.chars
+  open = Typing.frames(chars, keep - 1)
+  return ok([]) if safe or chars[keep - 1] != "]" or open.empty?
+
+  case Words.at(chars, open.last.open - 1)
+    ok(word) if Words.type_name?(word.text) ->
+      case try Probe.outline(request, keep)
+        some(outlined) -> return ok(type_names(request, outlined, qualified(chars, word), partial, replaced))
+        none -> return ok([])
+      end
+
+    _ -> return ok([])
+  end
+end
+
+## Returns the word with the module alias before it, as in `Orm.User`.
+def qualified(chars: List[String], word: Words.Word) -> String
+  case Words.receiver(chars, word.start)
+    ok(module) -> return "#{module.text}.#{word.text}"
+    error(_) -> return word.text
   end
 end
 
@@ -379,7 +420,11 @@ def named_members(
       elsif modules.size > 0
         return ok(exports(request, modules[0].path, partial, replaced))
       elsif Words.type_name?(receiver.text)
-        return ok(variants(request, outlined, receiver.text, partial, replaced))
+        block = module_block(outlined, receiver.text)
+        return ok(declared(block.filter do |item| item.exported end, partial, replaced)) if !block.empty?
+
+        name = qualified(request.cursor.chars, receiver)
+        return ok(type_names(request, outlined, name, partial, replaced))
       end
 
       return value_members(request, receiver.stop - 1, safe, keep, partial, replaced)
@@ -429,8 +474,12 @@ def typed_members(
     some(outlined) ->
       case try find_type(request, outlined, head, "struct")
         some(item) ->
-          fields = item.fields.filter do |field| field.name.start_with?(partial) end
-          return ok(fields.map do |field| Completion.item(field.name, FIELD_KIND, field.type, field.doc, replaced) end)
+          shown = item.fields.filter do |field| field.name.start_with?(partial) end
+          fields = shown.map do |field|
+            Completion.item(field.name, FIELD_KIND, field.type, field.doc, replaced)
+          end
+
+          return ok(fields.concat(derived(item, "value", partial, replaced)))
         none -> return ok([])
       end
 
@@ -438,7 +487,8 @@ def typed_members(
   end
 end
 
-def variants(
+## Returns the variants of the enum of the name, or the methods that the struct of the name derives for the type.
+def type_names(
   request: Lookup.Request,
   outlined: Analysis.Outline,
   name: String,
@@ -446,16 +496,25 @@ def variants(
   replaced: JSON.Value,
 ) -> List[JSON.Value]
   nothing: Optional[Analysis.Item] = none
-  declared_enum = find_type(request, outlined, name, "enum").unwrap_or(nothing)
-  case declared_enum
+  case find_type(request, outlined, name, "enum").unwrap_or(nothing)
     some(item) ->
       shown = item.variants.filter do |variant| variant.name.start_with?(partial) end
       return shown.map do |variant|
         Completion.item(variant.name, VARIANT_KIND, payload(variant), variant.doc, replaced)
       end
 
-    none -> return []
+    none ->
+      case find_type(request, outlined, name, "struct").unwrap_or(nothing)
+        some(item) -> return derived(item, "type", partial, replaced)
+        none -> return []
+      end
   end
+end
+
+## Returns the methods that the struct derives, of a `value` or of the `type`.
+def derived(item: Analysis.Item, kind: String, partial: String, replaced: JSON.Value) -> List[JSON.Value]
+  shown = item.derived.filter do |method| method.kind == kind and method.name.start_with?(partial) end
+  return shown.map do |method| Completion.item(method.name, METHOD_KIND, method.signature, "", replaced) end
 end
 
 def payload(variant: Analysis.Variant) -> String
@@ -466,33 +525,54 @@ def payload(variant: Analysis.Variant) -> String
   return "(#{variant.payload.join(", ")})"
 end
 
-## Returns the struct or the enum of the name that the file declares or imports by name.
+## Returns the declarations of the `module` or `host module` block of the name, or an empty list when there is none.
+def module_block(outlined: Analysis.Outline, name: String) -> List[Analysis.Item]
+  blocks = outlined.items.filter do |item| item.kind == "module" and item.name == name end
+  return blocks.flat_map do |block| block.items end
+end
+
+## Returns the struct or the enum of the name that the file declares, imports by name or reaches through a module
+## alias or a module block (`Orm.User`).
 def find_type(
   request: Lookup.Request,
   outlined: Analysis.Outline,
   name: String,
   kind: String,
 ) -> Result[Optional[Analysis.Item]]
-  here = outlined.items.filter do |item| item.kind == kind and item.name == name end
+  parts = name.split(".")
+  own = outlined.items
+  if parts.size > 1
+    own = module_block(outlined, parts[0])
+  end
+
+  here = own.filter do |item| item.kind == kind and item.name == parts.last end
   if here.size > 0
     return ok(some(here[0]))
   end
 
   for imported in outlined.imports
+    if imported.alias != "" and name.start_with?("#{imported.alias}.")
+      return ok(exported_type(request, imported.path, without_prefix(name, "#{imported.alias}."), kind))
+    end
+
     for entry in imported.names
       if entry.local == name
-        case Analysis.outline(request.session, module_path(request, imported.path))
-          ok(found) ->
-            there = found.items.filter do |item| item.kind == kind and item.name == entry.name and item.exported end
-            if there.size > 0
-              return ok(some(there[0]))
-            end
-
-          error(_) -> next
-        end
+        there = exported_type(request, imported.path, entry.name, kind)
+        return ok(there) if there.some?
       end
     end
   end
 
   return ok(none)
+end
+
+def exported_type(request: Lookup.Request, module: String, name: String, kind: String) -> Optional[Analysis.Item]
+  case Analysis.outline(request.session, module_path(request, module))
+    ok(found) ->
+      there = found.items.filter do |item| item.kind == kind and item.name == name and item.exported end
+      return none if there.empty?
+
+      return some(there[0])
+    error(_) -> return none
+  end
 end

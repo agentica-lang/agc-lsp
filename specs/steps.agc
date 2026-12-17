@@ -34,6 +34,8 @@ PREPARE_RENAME = "textDocument/prepareRename"
 RENAME = "textDocument/rename"
 WORKSPACE_SYMBOLS = "workspace/symbol"
 SYMBOL_KINDS = {
+  "Module": 2,
+  "Class": 5,
   "Function": 12,
   "Struct": 23,
   "Enum": 10,

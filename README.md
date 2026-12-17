@@ -16,9 +16,10 @@ the checks and the queries of every open file, imported files included. It asks 
   enum, variant, field, constant or type name shows its declaration and `##` doc; any expression also shows its type.
 - Completion (trigger `.`): the builtin namespaces and functions, after `String.` or at the start of a word; the names
   of your program (declarations, imported names, the parameters and variables of the function you are in); after a dot
-  the methods of the type of a value (`xs.`), the fields of a struct, the variants of an enum and the exports of an
-  imported module (`Lib.`); inside `import {…}` the exports of the module, and in the quotes of an import the `std/`
-  modules and the files and folders of the project. A line that does not parse yet is cut at the cursor and its open
+  the methods of the type of a value (`xs.`), the fields of a struct and the methods it gets from `@Derive(...)`
+  (`user.to_row`, `User.row_schema`), the variants of an enum and the exports of an imported module (`Lib.`); inside
+  `import {…}` the exports of the module, and in the quotes of an import the `std/` modules and the files and folders
+  of the project. A line that does not parse yet is cut at the cursor and its open
   brackets are closed (a pipe step that is a bare name gets `()`, and a `|>` with nothing after it is
   dropped), so the compiler can still answer.
 - Signature help (triggers `(` and `,`): the signature of a function of the program, an imported module or a builtin
@@ -55,7 +56,8 @@ the checks and the queries of every open file, imported files included. It asks 
   showed no error is not checked again until it changes, is saved or is reopened.
 - Completion of your own names reads the declarations of the file and of the modules it imports; the variables of a
   function are found by their assignments and `for` loops above the cursor, not by block parameters or `case`
-  patterns. The list of `std/` modules is the one of Agentica 0.40.0. Strings and comments are found by scanning one
+  patterns. The compiler gives no type for the member of a `comptime for`, so nothing is offered after `field.`. The
+  list of `std/` modules is the one of Agentica 0.46.0. Strings and comments are found by scanning one
   line, so a heredoc, a string over several lines or code inside `#{}` is not recognised, and a call that continues on
   the next line is not repaired. If the builtin catalog cannot be loaded, the builtins are not offered.
 - A function with an error gives no type: definition, hover and references work in the other functions and on the names
@@ -72,7 +74,7 @@ the checks and the queries of every open file, imported files included. It asks 
 
 ## Usage
 
-It needs `agentica` 0.40.0 or later on `PATH`, and `bash` on Linux and macOS or `cmd.exe` on Windows. The server
+It needs `agentica` 0.46.0 or later on `PATH`, and `bash` on Linux and macOS or `cmd.exe` on Windows. The server
 imports `std/analysis`, which compiles the compiler (about 3 s from source), so the launcher compiles the server once
 and keeps the program:
 
@@ -117,11 +119,11 @@ its `bin` folder on `PATH` too. `AGENTICA` on Windows must name the `agentica.ex
 the launcher hands it to `agentica` programs that start it as a process, which only runs `.exe` files.
 
 - Neovim 0.11+: [editors/nvim/agentica.lua](editors/nvim/agentica.lua) (a note for 0.10 and for Windows is in the
-  file, and so is the completion setup). The `agentica` it uses must be the version `agentica.toml` names (0.40.0 or
+  file, and so is the completion setup). The `agentica` it uses must be the version `agentica.toml` names (0.46.0 or
   later now). Completion of builtins starts once the server has loaded the builtin catalog, a few seconds after it
   starts.
 - VS Code: install **Agentica LSP** (`agentica-lang.agentica-lsp`) from the Extensions view. It bundles the server and
-  requires Agentica 0.40.0 or later. See [the extension README](editors/vscode) for settings and VSIX installation.
+  requires Agentica 0.46.0 or later. See [the extension README](editors/vscode) for settings and VSIX installation.
 
 Syntax highlighting is not part of this repository; it will come from
 [agentica-lang/agc-tmlanguage](https://github.com/agentica-lang/agc-tmlanguage).

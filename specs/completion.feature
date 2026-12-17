@@ -459,17 +459,22 @@ Feature: Completion
       | label | kind   | builtin |
       | geo/  | Folder |         |
 
-  Scenario: an import path offers the std modules of Agentica 0.40.0
+  Scenario: an import path offers the std modules of Agentica 0.46.0
     Given the language server has loaded the builtin catalog
     When the editor opens "app.agc" with:
       """
       import Uri from "std/u"
+      import Derive from "std/de"
       """
     And the editor asks for completion in "app.agc" at 1:23
+    And the editor asks for completion in "app.agc" at 2:27
     Then the completion at 1:23 offers:
       | label   | kind   | builtin |
       | std/uri | Module |         |
     And the completion at 1:23 does not offer "std/utc"
+    And the completion at 2:27 offers:
+      | label      | kind   | builtin |
+      | std/derive | Module |         |
 
   Scenario: the path of an import names nothing outside the workspace
     Given the language server has loaded the builtin catalog
@@ -492,3 +497,47 @@ Feature: Completion
       | geo/  | Folder |         |
     And the completion at 2:20 offers nothing
     And the completion at 3:28 offers nothing
+
+  Scenario: a host module and a module block offer what they declare, and a value of their struct its members
+    Given the language server has loaded the builtin catalog
+    When the editor opens "app.agc" with:
+      """
+      host module Gpu
+        resource Buffer
+
+        def alloc(size: Int) -> Result[Buffer]
+      end
+
+      module Shapes
+        @Derive(key)
+        struct Dot
+          x: Int
+        end
+
+        private
+
+        def hidden() -> Int = 1
+      end
+
+      def main() -> Void
+        dot = Shapes.Dot(x: 1)
+        puts(dot.key)
+        puts(Gpu.alloc(1).ok?)
+      end
+
+      """
+    And the editor asks for completion in "app.agc" at 21:14
+    And the editor asks for completion in "app.agc" at 19:16
+    And the editor asks for completion in "app.agc" at 20:12
+    Then the completion at 21:14 offers:
+      | label | kind     | builtin |
+      | alloc | Function |         |
+    And the completion at 21:14 does not offer "Buffer"
+    And the completion at 19:16 offers:
+      | label | kind   | builtin |
+      | Dot   | Struct |         |
+    And the completion at 19:16 does not offer "hidden"
+    And the completion at 20:12 offers:
+      | label | kind   | builtin |
+      | x     | Field  |         |
+      | key   | Method |         |

@@ -8,8 +8,18 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+Needs Agentica 0.46.0 or later.
+
+### Changed
+
+- **Breaking:** the server needs Agentica 0.46.0 or later (`agentica.toml` names it), for `comptime` and `@Derive` that its compiler reads and the derived methods that its outline lists. An older Agentica stops with `PKG-AGENTICA-TOO-OLD`. The VS Code extension checks the same version, and CI runs on Agentica 0.46.0.
+
 ### Added
 
+- Completion offers the methods that a struct derives with `@Derive(...)`: those of a value after `user.`, and those of the type after `User.`, `Orm.User.` and `Box[Int].` (#54).
+- Completion after a dot works for a struct or an enum reached through a module alias: the fields of an `Orm.User` value and the variants after `Lib.Shape.`.
+- Completion after the name of a `module` or `host module` block (`Gpu.`) offers what it declares, and document symbols list the declarations of the block below it.
+- The name of a `comptime for` is offered in its body, `std/derive` is offered in the path of an import, and `comptime` is a keyword that a rename refuses as a new name.
 - The Neovim setup (`editors/nvim/agentica.lua`) turns on native completion, shows the nvim-cmp alternative and how to pin the `agentica` binary.
 
 ## [0.6.0] - 2026-11-30
