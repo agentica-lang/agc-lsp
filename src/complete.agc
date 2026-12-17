@@ -9,24 +9,18 @@ import Lookup from "lookup"
 import Places from "places"
 import Probe from "probe"
 import Analysis from "std/analysis"
+import Typing from "typing"
 import Uri from "uri"
 import Words from "words"
 
 ## Returns the completion items for the word before the cursor, or an empty list when there are none.
-def answer(request: Lookup.Request) -> Result[JSON.Value]
-  named = try names(request)
-  if imported_module(request.cursor).some?
-    return ok(JSON.array(named))
-  end
-
-  return ok(JSON.array(named.concat(Completion.items(request.book, request.cursor))))
-end
+def answer(request: Lookup.Request) -> Result[JSON.Value] = ok(JSON.array(try names(request)))
 
 private
 
 STD_MODULES = [
-  "actor", "analysis", "archive", "bdd", "binary", "cache", "cookie", "eag", "heap", "html", "http", "logger", "mime",
-  "option_parser", "queue", "regex", "supervisor", "toml", "uri",
+  "actor", "analysis", "archive", "bdd", "binary", "cache", "cookie", "derive", "eag", "heap", "html", "http",
+  "logger", "mime", "option_parser", "queue", "regex", "supervisor", "toml", "uri",
 ]
 
 KINDS = {
@@ -65,6 +59,13 @@ SKIPPED_FOLDERS = Set.new(["_build", "node_modules", "deps"])
 
 MAX_PATHS = 200
 
+enum Receiver
+  FileModule(List[Analysis.Item])
+  Declaration(Analysis.Item)
+  Inaccessible
+  Unknown
+end
+
 def names(request: Lookup.Request) -> Result[List[JSON.Value]]
   cursor = request.cursor
   chars = cursor.chars
@@ -77,13 +78,13 @@ def names(request: Lookup.Request) -> Result[List[JSON.Value]]
   start = Words.word_start(chars, cursor.index)
   partial = chars.take(cursor.index).drop(start).join("")
   replaced = Cursor.range(cursor, start, cursor.index)
-  if Words.dotted?(chars, start)
-    return members(request, start, partial, replaced)
-  end
+  return members(request, start, partial, replaced) if Words.dotted?(chars, start)
 
   case imported_module(cursor)
-    some(module) -> return ok(exports(request, module, partial, replaced))
-    none -> return scope(request, partial, replaced)
+    some(module) -> ok(exports(request, module, partial, replaced))
+    none ->
+      named = try scope(request, partial, replaced)
+      ok(named.concat(Completion.items(request.book, cursor)))
   end
 end
 
@@ -215,10 +216,7 @@ def module_path(request: Lookup.Request, module: String) -> String
 end
 
 def exports(request: Lookup.Request, module: String, partial: String, replaced: JSON.Value) -> List[JSON.Value]
-  case Analysis.outline(request.session, module_path(request, module))
-    ok(outlined) -> return declared(outlined.items.filter do |item| item.exported end, partial, replaced)
-    error(_) -> return []
-  end
+  declared(exported_items(request, module), partial, replaced)
 end
 
 def declared(items: List[Analysis.Item], partial: String, replaced: JSON.Value) -> List[JSON.Value]
@@ -308,7 +306,7 @@ end
 
 ## Returns the names that a line of a function binds: the one of an assignment and the ones of a `for`.
 def assigned(text: String) -> List[String]
-  trimmed = text.strip
+  trimmed = without_prefix(text.strip, "comptime ")
   if trimmed.start_with?("for ")
     head = trimmed.slice(4, trimmed.length - 4)
     stop = head.index_of(" in ").unwrap_or(-1)
@@ -335,6 +333,12 @@ def assigned(text: String) -> List[String]
   end
 end
 
+def without_prefix(text: String, prefix: String) -> String
+  return text if !text.start_with?(prefix)
+
+  return text.slice(prefix.length, text.length - prefix.length)
+end
+
 def plain_name?(text: String) -> Bool
   case Words.at(text.split(""), 0)
     ok(word) -> return word.stop == text.length and !Words.keyword?(word.text)
@@ -342,25 +346,61 @@ def plain_name?(text: String) -> Bool
   end
 end
 
-def members(
-  request: Lookup.Request,
-  start: Int,
-  partial: String,
-  replaced: JSON.Value,
-) -> Result[List[JSON.Value]]
+def members(request: Lookup.Request, start: Int, partial: String, replaced: JSON.Value) -> Result[List[JSON.Value]]
   chars = request.cursor.chars
   safe = Words.safe?(chars, start)
   keep = Words.dot_start(chars, start)
   case Words.receiver(chars, start)
-    ok(receiver) if Catalog.namespace?(request.book, receiver.text) -> return ok([])
-    ok(receiver) -> return named_members(request, receiver, safe, keep, partial, replaced)
+    ok(receiver) -> named_members(request, receiver, safe, keep, partial, replaced)
     error(_) ->
       if keep >= 1 and (chars[keep - 1] == ")" or chars[keep - 1] == "]")
-        return value_members(request, keep - 1, safe, keep, partial, replaced)
+        case try generic_members(request, safe, keep, partial, replaced)
+          some(items) -> return ok(items)
+          none -> return value_members(request, keep - 1, safe, keep, partial, replaced)
+        end
       end
 
-      return ok([])
+      ok([])
   end
+end
+
+## Returns the members of the type whose arguments end before the dot, `Box` for `Box[Int].`, or none for a value.
+def generic_members(
+  request: Lookup.Request,
+  safe: Bool,
+  keep: Int,
+  partial: String,
+  replaced: JSON.Value,
+) -> Result[Optional[List[JSON.Value]]]
+  chars = request.cursor.chars
+  open = Typing.frames(chars, keep - 1)
+  return ok(none) if safe or chars[keep - 1] != "]" or open.empty?
+
+  case Words.at(chars, open.last.open - 1)
+    ok(word) if Words.type_name?(word.text) ->
+      case try receiver_of(request, qualified(chars, word), keep)
+        Receiver.Declaration(item) if item.kind == "struct" -> ok(some(derived(item, "type", partial, replaced)))
+        Receiver.Inaccessible -> ok(some([]))
+        _ -> ok(none)
+      end
+
+    _ -> ok(none)
+  end
+end
+
+def qualified(chars: List[String], word: Words.Word) -> List[String]
+  parts = [word.text]
+  start = word.start
+  while !Words.safe?(chars, start)
+    case Words.receiver(chars, start)
+      ok(parent) ->
+        parts = parts.push(parent.text)
+        start = parent.start
+      error(_) -> break
+    end
+  end
+
+  parts.reverse
 end
 
 def named_members(
@@ -371,19 +411,19 @@ def named_members(
   partial: String,
   replaced: JSON.Value,
 ) -> Result[List[JSON.Value]]
-  case try Probe.outline(request, keep)
-    some(outlined) ->
-      modules = outlined.imports.filter do |imported| imported.alias == receiver.text end
-      if safe and (modules.size > 0 or Words.type_name?(receiver.text))
-        return ok([])
-      elsif modules.size > 0
-        return ok(exports(request, modules[0].path, partial, replaced))
-      elsif Words.type_name?(receiver.text)
-        return ok(variants(request, outlined, receiver.text, partial, replaced))
-      end
+  return value_members(request, receiver.stop - 1, safe, keep, partial, replaced) if !Words.type_name?(receiver.text)
 
-      return value_members(request, receiver.stop - 1, safe, keep, partial, replaced)
-    none -> return ok([])
+  return ok([]) if safe
+
+  parts = qualified(request.cursor.chars, receiver)
+  case try receiver_of(request, parts, keep)
+    Receiver.FileModule(items) -> ok(declared(items, partial, replaced))
+    Receiver.Declaration(item) -> ok(type_names(item, partial, replaced))
+    Receiver.Inaccessible -> ok([])
+    Receiver.Unknown ->
+      return ok(Completion.items(request.book, request.cursor)) if Catalog.namespace?(request.book, parts[0])
+
+      ok([])
   end
 end
 
@@ -399,12 +439,12 @@ def value_members(
   case try Probe.type_at(request, last, keep)
     some(found) if safe ->
       case Probe.inside_optional(found.type)
-        some(inner) -> return typed_members(request, inner, keep, partial, replaced)
-        none -> return ok([])
+        some(inner) -> typed_members(request, inner, keep, partial, replaced)
+        none -> ok([])
       end
 
-    some(found) -> return typed_members(request, found.type, keep, partial, replaced)
-    none -> return ok([])
+    some(found) -> typed_members(request, found.type, keep, partial, replaced)
+    none -> ok([])
   end
 end
 
@@ -416,46 +456,38 @@ def typed_members(
   replaced: JSON.Value,
 ) -> Result[List[JSON.Value]]
   head = type.split("[")[0].strip
-  methods = Catalog.members_of(request.book, head, partial).filter do |entry| entry.methods.size > 0 end
-  found = methods.map do |entry|
-    Completion.item(entry.member, METHOD_KIND, entry.methods.join("\n"), entry.description, replaced)
-  end
+  case try receiver_of(request, head.split("."), keep)
+    Receiver.Declaration(item) if item.kind == "struct" ->
+      shown = item.fields.filter do |field| field.name.start_with?(partial) end
+      fields = shown.map do |field| Completion.item(field.name, FIELD_KIND, field.type, field.doc, replaced) end
 
-  if found.size > 0
-    return ok(found)
-  end
-
-  case try Probe.outline(request, keep)
-    some(outlined) ->
-      case try find_type(request, outlined, head, "struct")
-        some(item) ->
-          fields = item.fields.filter do |field| field.name.start_with?(partial) end
-          return ok(fields.map do |field| Completion.item(field.name, FIELD_KIND, field.type, field.doc, replaced) end)
-        none -> return ok([])
-      end
-
-    none -> return ok([])
+      ok(fields.concat(derived(item, "value", partial, replaced)))
+    Receiver.Unknown ->
+      methods = Catalog.members_of(request.book, head, partial).filter do |entry| entry.methods.size > 0 end
+      ok(
+        methods.map do |entry|
+          Completion.item(entry.member, METHOD_KIND, entry.methods.join("\n"), entry.description, replaced)
+        end,
+      )
+    _ -> ok([])
   end
 end
 
-def variants(
-  request: Lookup.Request,
-  outlined: Analysis.Outline,
-  name: String,
-  partial: String,
-  replaced: JSON.Value,
-) -> List[JSON.Value]
-  nothing: Optional[Analysis.Item] = none
-  declared_enum = find_type(request, outlined, name, "enum").unwrap_or(nothing)
-  case declared_enum
-    some(item) ->
+def type_names(item: Analysis.Item, partial: String, replaced: JSON.Value) -> List[JSON.Value]
+  case item.kind
+    "module" -> declared(exported_members(item), partial, replaced)
+    "struct" -> derived(item, "type", partial, replaced)
+    "enum" ->
       shown = item.variants.filter do |variant| variant.name.start_with?(partial) end
-      return shown.map do |variant|
-        Completion.item(variant.name, VARIANT_KIND, payload(variant), variant.doc, replaced)
-      end
-
-    none -> return []
+      shown.map do |variant| Completion.item(variant.name, VARIANT_KIND, payload(variant), variant.doc, replaced) end
+    _ -> []
   end
+end
+
+## Returns the methods that the struct derives, of a `value` or of the `type`.
+def derived(item: Analysis.Item, kind: String, partial: String, replaced: JSON.Value) -> List[JSON.Value]
+  shown = item.derived.filter do |method| method.kind == kind and method.name.start_with?(partial) end
+  shown.map do |method| Completion.item(method.name, METHOD_KIND, method.signature, "", replaced) end
 end
 
 def payload(variant: Analysis.Variant) -> String
@@ -466,33 +498,81 @@ def payload(variant: Analysis.Variant) -> String
   return "(#{variant.payload.join(", ")})"
 end
 
-## Returns the struct or the enum of the name that the file declares or imports by name.
-def find_type(
-  request: Lookup.Request,
-  outlined: Analysis.Outline,
-  name: String,
-  kind: String,
-) -> Result[Optional[Analysis.Item]]
-  here = outlined.items.filter do |item| item.kind == kind and item.name == name end
-  if here.size > 0
-    return ok(some(here[0]))
+def exported_members(item: Analysis.Item) -> List[Analysis.Item]
+  item.items.filter do |child| child.exported end
+end
+
+def in_block?(request: Lookup.Request, item: Analysis.Item) -> Bool
+  line = request.cursor.line + 1
+  item.kind == "module" and item.range.start.line <= line and line <= item.range.stop.line
+end
+
+def receiver_of(request: Lookup.Request, parts: List[String], keep: Int) -> Result[Receiver]
+  case try Probe.outline(request, keep)
+    some(outlined) -> ok(resolve_receiver(request, outlined, parts))
+    none -> ok(Receiver.Unknown)
   end
+end
 
-  for imported in outlined.imports
-    for entry in imported.names
-      if entry.local == name
-        case Analysis.outline(request.session, module_path(request, imported.path))
-          ok(found) ->
-            there = found.items.filter do |item| item.kind == kind and item.name == entry.name and item.exported end
-            if there.size > 0
-              return ok(some(there[0]))
-            end
-
-          error(_) -> next
-        end
+def resolve_receiver(request: Lookup.Request, outlined: Analysis.Outline, parts: List[String]) -> Receiver
+  root = parts[0]
+  rest = parts.drop(1)
+  for block in outlined.items
+    if in_block?(request, block)
+      member = block.items.find do |item| item.name == root end
+      case member
+        ok(item) -> return descend(item, rest)
+        error(_) -> next
       end
     end
   end
 
-  return ok(none)
+  own = outlined.items.find do |item| item.name == root end
+  return descend(own.unwrap!, rest) if own.ok?
+
+  for imported in outlined.imports
+    if imported.alias == root
+      items = exported_items(request, imported.path)
+      return Receiver.FileModule(items) if rest.empty?
+      return descend_from(items, rest)
+    end
+
+    name = imported.names.find do |entry| entry.local == root end
+    case name
+      ok(entry) -> return descend_from(exported_items(request, imported.path), [entry.name].concat(rest))
+      error(_) -> next
+    end
+  end
+
+  Receiver.Unknown
+end
+
+def descend_from(items: List[Analysis.Item], parts: List[String]) -> Receiver
+  member = items.find do |item| item.name == parts[0] end
+  case member
+    ok(item) -> descend(item, parts.drop(1))
+    error(_) -> Receiver.Inaccessible
+  end
+end
+
+def descend(root: Analysis.Item, parts: List[String]) -> Receiver
+  item = root
+  for part in parts
+    return Receiver.Inaccessible if item.kind != "module"
+    members = exported_members(item)
+    member = members.find do |child| child.name == part end
+    case member
+      ok(child) -> item = child
+      error(_) -> return Receiver.Inaccessible
+    end
+  end
+
+  Receiver.Declaration(item)
+end
+
+def exported_items(request: Lookup.Request, module: String) -> List[Analysis.Item]
+  case Analysis.outline(request.session, module_path(request, module))
+    ok(outlined) -> outlined.items.filter do |item| item.exported end
+    error(_) -> []
+  end
 end

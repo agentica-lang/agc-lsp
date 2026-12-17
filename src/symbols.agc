@@ -23,6 +23,10 @@ end
 
 private
 
+MODULE_KIND = 2
+
+CLASS_KIND = 5
+
 FUNCTION_KIND = 12
 
 STRUCT_KIND = 23
@@ -47,11 +51,14 @@ KINDS = {
   "alias": TYPE_PARAMETER_KIND,
   "field": FIELD_KIND,
   "variant": ENUM_MEMBER_KIND,
+  "module": MODULE_KIND,
+  "resource": CLASS_KIND,
 }
 
 def symbol(item: Analysis.Item, lines: List[String], encoding: String) -> JSON.Value
   children = item.fields.map do |field| field_symbol(field, lines, encoding) end
   children = children.concat(item.variants.map do |variant| variant_symbol(variant, lines, encoding) end)
+  children = children.concat(item.items.map do |inner| symbol(inner, lines, encoding) end)
   fields: Map[String, JSON.Value] = {
     "name": JSON.from(item.name),
     "kind": JSON.from(kind_of(item.kind)),

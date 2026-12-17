@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 env:
-  AGENTICA_VERSION: "0.40.0"
+  AGENTICA_VERSION: "0.46.0"
 
 jobs:
   test:
@@ -21,7 +21,7 @@ jobs:
         uses: agentica-lang/setup-agentica@v1
         with:
           version: ${{ env.AGENTICA_VERSION }}
-          sha256: e1a2cf86af96533bafa8825b353515a9e465c16b5769a5db7998be464fa1c281 # linux-x86_64
+          sha256: 97747d18eadf2d9672c027bb11e706043b758bfff5e7a90cc45af80302086a38 # linux-x86_64
 
       - run: agentica --version
 
@@ -39,7 +39,7 @@ jobs:
         uses: agentica-lang/setup-agentica@v1
         with:
           version: ${{ env.AGENTICA_VERSION }}
-          sha256: 19e207dc9c1eafd798537833506dbff722b554f6dd23ce64740db62cdf52354c # windows-x86_64
+          sha256: cfe8227a0ec41b1fe3805308485355d8e198a29b0d876e874e8835247492fcdb # windows-x86_64
 
       - run: agentica --version
 
@@ -66,11 +66,11 @@ jobs:
       matrix:
         include:
           - os: ubuntu-latest
-            sha256: e1a2cf86af96533bafa8825b353515a9e465c16b5769a5db7998be464fa1c281
+            sha256: 97747d18eadf2d9672c027bb11e706043b758bfff5e7a90cc45af80302086a38
           - os: macos-15
-            sha256: 79b8ab885cf96750ec8ce4b2ab06325e487fde38fdc514d680da035859642522
+            sha256: c3b5303723660c63d45f5aedd03a85d95b9863655f3c468c0682522601e75550
           - os: windows-latest
-            sha256: 19e207dc9c1eafd798537833506dbff722b554f6dd23ce64740db62cdf52354c
+            sha256: cfe8227a0ec41b1fe3805308485355d8e198a29b0d876e874e8835247492fcdb
     defaults:
       run:
         working-directory: editors/vscode

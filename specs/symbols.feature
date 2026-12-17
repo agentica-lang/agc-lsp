@@ -152,3 +152,35 @@ Feature: Document symbols
       | mean   | Function | 3:7-3:11 |
       | empty? | Function | 4:7-4:13 |
       | main   | Function | 7:5-7:9  |
+
+  Scenario: a module block and a host module are listed with what they declare
+    Given the language server has started
+    When the editor opens "app.agc" with:
+      """
+      host module Gpu
+        resource Buffer
+
+        def alloc(size: Int) -> Result[Buffer]
+      end
+
+      module Shapes
+        struct Dot
+          x: Int
+        end
+      end
+
+      def main() -> Void
+        puts("hi")
+      end
+
+      """
+    And the editor asks for the symbols of "app.agc"
+    Then the symbols of "app.agc" are:
+      | symbol       | kind     | at        |
+      | Gpu          | Module   | 1:13-1:16 |
+      | Gpu.Buffer   | Class    | 2:12-2:18 |
+      | Gpu.alloc    | Function | 4:7-4:12  |
+      | Shapes       | Module   | 7:8-7:14  |
+      | Shapes.Dot   | Struct   | 8:10-8:13 |
+      | Shapes.Dot.x | Field    | 9:5-9:6   |
+      | main         | Function | 13:5-13:9 |

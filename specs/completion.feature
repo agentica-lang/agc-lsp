@@ -459,17 +459,22 @@ Feature: Completion
       | label | kind   | builtin |
       | geo/  | Folder |         |
 
-  Scenario: an import path offers the std modules of Agentica 0.40.0
+  Scenario: an import path offers the std modules of Agentica 0.46.0
     Given the language server has loaded the builtin catalog
     When the editor opens "app.agc" with:
       """
       import Uri from "std/u"
+      import Derive from "std/de"
       """
     And the editor asks for completion in "app.agc" at 1:23
+    And the editor asks for completion in "app.agc" at 2:27
     Then the completion at 1:23 offers:
       | label   | kind   | builtin |
       | std/uri | Module |         |
     And the completion at 1:23 does not offer "std/utc"
+    And the completion at 2:27 offers:
+      | label      | kind   | builtin |
+      | std/derive | Module |         |
 
   Scenario: the path of an import names nothing outside the workspace
     Given the language server has loaded the builtin catalog
@@ -492,3 +497,116 @@ Feature: Completion
       | geo/  | Folder |         |
     And the completion at 2:20 offers nothing
     And the completion at 3:28 offers nothing
+
+  Scenario: a host module and a module block offer what they declare, and a value of their struct its members
+    Given the language server has loaded the builtin catalog
+    When the editor opens "app.agc" with:
+      """
+      host module Gpu
+        resource Buffer
+
+        def alloc(size: Int) -> Result[Buffer]
+      end
+
+      module Shapes
+        @Derive(key)
+        struct Dot
+          x: Int
+        end
+
+        private
+
+        def hidden() -> Int = 1
+      end
+
+      def main() -> Void
+        dot = Shapes.Dot(x: 1)
+        puts(dot.key)
+        puts(Gpu.alloc(1).ok?)
+      end
+
+      """
+    And the editor asks for completion in "app.agc" at 21:14
+    And the editor asks for completion in "app.agc" at 19:16
+    And the editor asks for completion in "app.agc" at 20:12
+    Then the completion at 21:14 offers:
+      | label | kind     | builtin |
+      | alloc | Function |         |
+    And the completion at 21:14 does not offer "Buffer"
+    And the completion at 19:16 offers:
+      | label | kind   | builtin |
+      | Dot   | Struct |         |
+    And the completion at 19:16 does not offer "hidden"
+    And the completion at 20:12 offers:
+      | label | kind   | builtin |
+      | x     | Field  |         |
+      | key   | Method |         |
+
+  Scenario: a private enum completes by its bare name only inside its module block
+    Given the language server has loaded the builtin catalog
+    When the editor opens "app.agc" with:
+      """
+      module Outer
+        def reveal() -> Int
+          puts(Hidden.Off)
+          puts(Outer.Hidden.Off)
+          return 1
+        end
+
+        private
+
+        enum Hidden
+          Off
+        end
+      end
+
+      def main() -> Void
+        puts(Outer.Hidden.Off)
+        puts(Hidden.Off)
+      end
+
+      """
+    And the editor asks for completion in "app.agc" at 4:16
+    And the editor asks for completion in "app.agc" at 4:23
+    And the editor asks for completion in "app.agc" at 3:17
+    And the editor asks for completion in "app.agc" at 16:14
+    And the editor asks for completion in "app.agc" at 16:21
+    And the editor asks for completion in "app.agc" at 17:15
+    Then the completion at 4:16 does not offer "Hidden"
+    And the completion at 4:23 offers nothing
+    And the completion at 3:17 offers:
+      | label | kind       | builtin |
+      | Off   | EnumMember |         |
+    And the completion at 16:14 does not offer "Hidden"
+    And the completion at 16:21 offers nothing
+    And the completion at 17:15 offers nothing
+
+  Scenario: an imported module block and a value of its struct offer their members
+    Given the language server has loaded the builtin catalog
+    And the file "orm.agc" contains:
+      """
+      module Outer
+        struct Member
+          nested_id: Int
+        end
+      end
+
+      """
+    When the editor opens "app.agc" with:
+      """
+      import Orm from "orm"
+
+      def main() -> Void
+        user = Orm.Outer.Member(nested_id: 1)
+        puts(user.nested_id)
+      end
+
+      """
+    And the editor asks for completion in "app.agc" at 4:20
+    And the editor asks for completion in "app.agc" at 5:13
+    Then the completion at 4:20 offers:
+      | label  | kind   | builtin |
+      | Member | Struct |         |
+    And the completion at 5:13 offers:
+      | label     | kind  | builtin |
+      | nested_id | Field |         |
